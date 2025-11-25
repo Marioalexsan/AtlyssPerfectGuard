@@ -50,7 +50,6 @@ static class CmdRpcThrottle
 
         // ChatBehaviour
         Throttle("System.Void ChatBehaviour::Cmd_SetChatChannel(System.String)");
-        Throttle("System.Void ChatBehaviour::Cmd_JoinChatRoom(System.String)");
         Throttle("System.Void ChatBehaviour::Cmd_ToggleChatBubble(System.Boolean)");
         Throttle("System.Void ChatBehaviour::Cmd_SendChatMessage(System.String,ChatBehaviour/ChatChannel)");
         Throttle("System.Void ChatBehaviour::Rpc_RecieveChatMessage(System.String,System.Boolean,ChatBehaviour/ChatChannel)");
@@ -88,22 +87,28 @@ static class CmdRpcThrottle
         Throttle("System.Void Player::Cmd_Respawn()");
         Throttle("System.Void Player::Cmd_ReturnToRecalledInstance()");
         Throttle("System.Void Player::Cmd_SceneTransport(System.String,System.String,ZoneDifficulty)");
+        Throttle("System.Void Player::Cmd_TeleportToPartyLeader()");
         Throttle("System.Void Player::Cmd_InviteToParty(Player)");
         Throttle("System.Void Player::Cmd_LeaveParty()");
         Throttle("System.Void Player::Cmd_SetPartyInviteCondition(PartyInviteStatus)");
+        Throttle("System.Void Player::Cmd_GiveLeadership(Player)");
         Throttle("System.Void Player::Target_ResetCameraPositioning()");
 
         // PlayerCasting
         Throttle("System.Void PlayerCasting::Cmd_QuerySkillStructs(SkillStruct[])");
+        Throttle("System.Void PlayerCasting::Cmd_SetPassiveRuntimeObject(System.String,System.Int32,System.Boolean)");
         Throttle("System.Void PlayerCasting::Cmd_InitSkill(System.String)");
         Throttle("System.Void PlayerCasting::Cmd_SpawnEarlySkillObj()");
         Throttle("System.Void PlayerCasting::Cmd_InitCastInterrupt()");
+        Throttle("System.Void PlayerCasting::Cmd_InterruptEffect()");
         Throttle("System.Void PlayerCasting::Cmd_SetReviveEntity(StatusEntity)");
         Throttle("System.Void PlayerCasting::Cmd_CastInit()");
         Throttle("System.Void PlayerCasting::Rpc_QuerySkillStructs(SkillStruct[])");
+        Throttle("System.Void PlayerCasting::Rpc_SetPassiveRuntimeObject(System.String,System.Int32,System.Boolean)");
         Throttle("System.Void PlayerCasting::Rpc_InitSkill(System.String)");
         Throttle("System.Void PlayerCasting::Rpc_SpawnEarlySkillObj()");
         Throttle("System.Void PlayerCasting::Rpc_InterruptCast()");
+        Throttle("System.Void PlayerCasting::Rpc_InterruptEffect()");
         Throttle("System.Void PlayerCasting::Rpc_CastSkill(System.String)");
         Throttle("System.Void PlayerCasting::Target_InitSkillLibrary()");
 
@@ -141,10 +146,8 @@ static class CmdRpcThrottle
         Throttle("System.Void PlayerInventory::Cmd_DropCurrency(System.Int32)");
         Throttle("System.Void PlayerInventory::Cmd_PurchaseBuybackItem(NetNPC,System.Int32,System.String)");
         Throttle("System.Void PlayerInventory::Cmd_SellItem(Mirror.NetworkIdentity,ItemData,System.Int32)");
-        Throttle("System.Void PlayerInventory::Cmd_InitBuyEffect()", 4);
         Throttle("System.Void PlayerInventory::Cmd_DropItem(ItemData,System.Int32)", 4);
         Throttle("System.Void PlayerInventory::Cmd_UseConsumable(ItemData)");
-        Throttle("System.Void PlayerInventory::Rpc_PlayBuyEffect()");
         Throttle("System.Void PlayerInventory::Rpc_PlaySellEffect()");
         Throttle("System.Void PlayerInventory::Rpc_Init_ConsumableObject(Player,System.String)");
         Throttle("System.Void PlayerInventory::Target_RemoveItem(ItemData,System.Int32)");
@@ -162,8 +165,10 @@ static class CmdRpcThrottle
         // PlayerQuesting
         Throttle("System.Void PlayerQuesting::Cmd_QueryServerQuestData(System.String[],System.String[])");
         Throttle("System.Void PlayerQuesting::Cmd_InitServersideQuestRewards(System.String)");
+        Throttle("System.Void PlayerQuesting::Cmd_ShareQuest(System.String)");
         Throttle("System.Void PlayerQuesting::Target_Query_CreepKillProgress(System.String)");
         Throttle("System.Void PlayerQuesting::Target_QueryQuestTriggerProgress(System.String)");
+        Throttle("System.Void PlayerQuesting::Target_RecieveQuestShare(System.String)");
 
         // PlayerStats
         Throttle("System.Void PlayerStats::Cmd_ApplyAttributePoints(System.Int32[],System.Int32[])");
@@ -173,6 +178,7 @@ static class CmdRpcThrottle
         Throttle("System.Void PlayerStats::Rpc_LevelUpEffect()");
         Throttle("System.Void PlayerStats::Rpc_ProfessionLevelUpEffect()");
         Throttle("System.Void PlayerStats::Target_ResetSkillPoints()");
+        Throttle("System.Void PlayerStats::Target_LocalLevelUpParams(System.Int32)");
         Throttle("System.Void PlayerStats::Target_DisplayExpFloatText(System.Int32)");
 
         // PlayerTargeting
