@@ -1,26 +1,26 @@
-﻿using BepInEx;
-using BepInEx.Configuration;
-using BepInEx.Logging;
+﻿using BepInEx.Configuration;
 using HarmonyLib;
 using Marioalexsan.PerfectGuard.Patches;
-using Marioalexsan.PerfectGuard.SoftDependencies;
 using Mirror;
 using System.Collections;
-using System.Reflection;
+using System.Runtime.CompilerServices;
+using AtlyssCommandLib.API;
+using BepInEx.Bootstrap;
+using Marioalexsan.PerfectGuard.Preloader;
+using Nessie.ATLYSS.EasySettings;
 using UnityEngine;
 
 namespace Marioalexsan.PerfectGuard;
 
-[BepInPlugin(ModInfo.GUID, ModInfo.NAME, ModInfo.VERSION)]
-[BepInDependency(EasySettings.ModID, BepInDependency.DependencyFlags.SoftDependency)]
-public class PerfectGuard : BaseUnityPlugin
+public class PerfectGuard : MonoBehaviour
 {
-    public static PerfectGuard Plugin => _plugin ?? throw new InvalidOperationException($"{nameof(PerfectGuard)} hasn't been initialized yet. Either wait until initialization, or check via ChainLoader instead.");
-    private static PerfectGuard? _plugin;
+    public const string GUID = "Marioalexsan.PerfectGuard";
+    public const string NAME = "PerfectGuard";
+    public const string VERSION = "1.1.0";
+    
+    public static PerfectGuard? Instance { get; internal set; }
 
-    internal new ManualLogSource Logger { get; private set; }
-
-    private readonly Harmony _harmony = new(ModInfo.GUID);
+    private readonly Harmony _harmony = new(GUID);
 
     public static ConfigEntry<bool> DetailedLogging { get; private set; } = null!;
 
@@ -34,25 +34,29 @@ public class PerfectGuard : BaseUnityPlugin
     public static bool NetworkRateLimitingEnabled { get; private set; }
     public static bool AudioRateLimitingEnabled { get; private set; }
     public static bool ItemCleanupEnabled { get; private set; }
-
-    private TimeSpan _abuseDetectorCleanupAccumulator;
-    private TimeSpan _miscAccumulator;
-
+    
     public PerfectGuard()
     {
-        _plugin = this;
-        Logger = base.Logger;
+        Instance = this;
+        PerfectGuardPreloader.DelegateAdded += MirrorDelegateAdded;
 
-        EnablePerfectGuard = Config.Bind("General", nameof(EnablePerfectGuard), true, "Enable or disable all features of this mod.");
-        DetailedLogging = Config.Bind("General", nameof(DetailedLogging), true, "Log detailed warnings for detected malicious activities.");
+        EnablePerfectGuard = BepInExPlugin.Config.Bind("General", nameof(EnablePerfectGuard), true, "Enable or disable all features of this mod.");
+        DetailedLogging = BepInExPlugin.Config.Bind("General", nameof(DetailedLogging), true, "Log detailed warnings for detected malicious activities.");
 
-        NetworkRateLimiting = Config.Bind("Protections", nameof(NetworkRateLimiting), true, "Enables rate limits for network spam, such as visual effects and other abuse.");
-        AudioRateLimiting = Config.Bind("Protections", nameof(AudioRateLimiting), true, "Enables audio rate limits to prevent spam.");
-        ItemCleanup = Config.Bind("Protections", nameof(ItemCleanup), true, "Enable cleanup for excessive item drops.");
+        NetworkRateLimiting = BepInExPlugin.Config.Bind("Protections", nameof(NetworkRateLimiting), true, "Enables rate limits for network spam, such as visual effects and other abuse.");
+        AudioRateLimiting = BepInExPlugin.Config.Bind("Protections", nameof(AudioRateLimiting), true, "Enables audio rate limits to prevent spam.");
+        ItemCleanup = BepInExPlugin.Config.Bind("Protections", nameof(ItemCleanup), true, "Enable cleanup for excessive item drops.");
         
-        MaxItemsThreshold = Config.Bind("Tuning", nameof(MaxItemsThreshold), 200f, new ConfigDescription("The maximum number of items allowed before the items are forcefully cleaned up.", new AcceptableValueRange<float>(50, 500)));
+        MaxItemsThreshold = BepInExPlugin.Config.Bind("Tuning", nameof(MaxItemsThreshold), 200f, new ConfigDescription("The maximum number of items allowed before the items are forcefully cleaned up.", new AcceptableValueRange<float>(50, 500)));
 
+        RateLimits.ApplyDefaults();
+        
         UpdateEnableValues();
+    }
+
+    private void MirrorDelegateAdded(object sender, PerfectGuardPreloader.RegisteredDelegate e)
+    {
+        Logging.LogDebug($"Got delegate {e.FunctionFullName}.");
     }
 
     private static void UpdateEnableValues()
@@ -66,23 +70,33 @@ public class PerfectGuard : BaseUnityPlugin
     {
         _harmony.PatchAll();
 
-        if (EasySettings.IsAvailable)
+        if (Chainloader.PluginInfos.ContainsKey("EasySettings"))
+            EasySettingsInitialize();
+
+        if (Chainloader.PluginInfos.ContainsKey("Soggy_Pancake.CommandLib"))
+            CommandLibInitialize();
+
+        StartCoroutine(PeriodicAudioCleanup());
+        
+        [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+        static void EasySettingsInitialize()
         {
-            EasySettings.OnInitialized.AddListener(() =>
+            Settings.OnInitialized.AddListener(() =>
             {
-                EasySettings.AddHeader($"{ModInfo.NAME}");
-                EasySettings.AddToggle($"Enable PerfectGuard (recommended)", EnablePerfectGuard);
-                EasySettings.AddToggle($"Detailed logging", DetailedLogging);
-                EasySettings.AddToggle($"Network rate limits (recommended)", NetworkRateLimiting);
-                EasySettings.AddToggle($"Audio rate limits", AudioRateLimiting);
-                EasySettings.AddToggle($"Enable item cleanup", ItemCleanup);
-                EasySettings.AddSlider($"Item cleanup max items", MaxItemsThreshold, true);
+                var tab = Settings.GetOrAddCustomTab("PerfectGuard");
+                tab.AddHeader($"{NAME}");
+                tab.AddToggle($"Enable PerfectGuard (recommended)", EnablePerfectGuard);
+                tab.AddToggle($"Detailed logging", DetailedLogging);
+                tab.AddToggle($"Network rate limits (recommended)", NetworkRateLimiting);
+                tab.AddToggle($"Audio rate limits", AudioRateLimiting);
+                tab.AddToggle($"Enable item cleanup", ItemCleanup);
+                tab.AddSlider($"Item cleanup max items", MaxItemsThreshold, true);
             });
-            EasySettings.OnApplySettings.AddListener(() =>
+            Settings.OnApplySettings.AddListener(() =>
             {
                 try
                 {
-                    Config.Save();
+                    BepInExPlugin.Config.Save();
                     UpdateEnableValues();
                 }
                 catch (Exception e)
@@ -92,35 +106,49 @@ public class PerfectGuard : BaseUnityPlugin
                 }
             });
         }
+        
+        [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+        static void CommandLibInitialize()
+        {
+            var provider = new CommandProvider("perfectguard", "Commands for PerfectGuard", CommandProvider.Root);
+            
+            provider.RegisterCommand("dumpratelimiters", "Dumps current rate limiter state to the log file.", (_, _) =>
+            {
+                foreach (var method in PerfectGuardPreloader.Delegates)
+                {
+                    Logging.LogDebug($"{method.FunctionFullName}:");
+
+                    if (!RateLimits.Detectors.TryGetValue(RateLimits.Hash(method.FunctionFullName), out var limiter))
+                    {
+                        Logging.LogDebug($"   ...couldn't retrieve limiter.");
+                    }
+                    else
+                    {
+                        foreach (var idData in limiter.IdentityData)
+                        {
+                            Logging.LogDebug($"{idData.Key}: {idData.Value.RateLimitedCalls} / {idData.Value.TotalCalls}");
+                        }
+                    }
+                }
+                return true;
+            });
+        }
+    }
+
+    // ReSharper disable once IteratorNeverReturns
+    private IEnumerator PeriodicAudioCleanup()
+    {
+        var delay = new WaitForSeconds(2f);
+        while (true)
+        {
+            yield return delay;
+            PreventAudioSpam.CleanupDeadAudioSources();
+        }
     }
 
     public void Update()
     {
         CheckForObjectSpikes();
-        CheckAbuseDetectorCleanup();
-        CheckAudioCleanup();
-    }
-
-    private void CheckAbuseDetectorCleanup()
-    {
-        _abuseDetectorCleanupAccumulator += TimeSpan.FromSeconds(Time.deltaTime);
-        if (_abuseDetectorCleanupAccumulator >= TimeSpan.FromSeconds(60))
-        {
-            _abuseDetectorCleanupAccumulator = TimeSpan.Zero;
-            AbuseDetectorEMA.RunActorCleanup();
-            AbuseDetectorTokenBucket.RunActorCleanup();
-        }
-    }
-
-    private void CheckAudioCleanup()
-    {
-        _miscAccumulator += TimeSpan.FromSeconds(Time.deltaTime);
-        if (_miscAccumulator >= TimeSpan.FromSeconds(2))
-        {
-            _abuseDetectorCleanupAccumulator = TimeSpan.Zero;
-
-            PreventAudioSpam.CleanupDeadAudioSources();
-        }
     }
 
     private void CheckForObjectSpikes()
@@ -144,10 +172,6 @@ public class PerfectGuard : BaseUnityPlugin
 
                 if (item && item._itemObj)
                     item._itemObj.UnspawnObject();
-
-                items.RemoveAt(i);
-                i--;
-                itemsToRemove--;
             }
         }
     }

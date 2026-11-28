@@ -1,0 +1,15 @@
+<Solution>
+  <Project Path="PerfectGuard/PerfectGuard.csproj" />
+  <Project Path="PerfectGuard.Preloader/PerfectGuard.Preloader.csproj" />
+  <Project Path="SingularStrike/SingularStrike.csproj" />
+  <Folder Name="/Solution Files/">
+    <File Path="icon.png"/>
+    <File Path="README.md"/>
+    <File Path="CHANGELOG.md"/>
+    <File Path="LICENSE"/>
+    <File Path=".gitignore"/>
+  </Folder>
+  <Folder Name="/Thunderstore/">
+    <File Path="Thunderstore/thunderstore.toml"/>
+  </Folder>
+</Solution>

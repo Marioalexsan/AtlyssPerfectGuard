@@ -1,9 +1,14 @@
+# Thunderstore distribution
+Thunderstore/dist/**/*
+Thunderstore/**/*.zip
+
 # SingularStrike - the "counterpart" to PerfectGuard, used for testing purposes, shall not be published for now
 
 SingularStrike/
 
 # Custom gitignore contents
 
+.idea/
 _ThunderstoreBuild/
 
 ## Ignore Visual Studio temporary files, build results, and
